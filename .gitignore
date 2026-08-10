@@ -1,0 +1,23 @@
+# Environments & Dependencies
+.venv/
+backend/.venv/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Local databases & uploads
+*.db
+*.sqlite3
+backend/civicresolve.db
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Environment variables
+.env
+backend/.env
+
+# System & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
