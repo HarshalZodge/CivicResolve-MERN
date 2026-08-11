@@ -19,8 +19,8 @@ CATEGORY_DEPT_MAP = {
 class GeminiService:
     def __init__(self):
         self.api_key = settings.GEMINI_API_KEY
-        self.model_name = settings.GEMINI_MODEL_NAME
-        self.embedding_model = settings.GEMINI_EMBEDDING_MODEL
+        self.model_name = settings.GEMINI_MODEL_NAME.replace("models/", "")
+        self.embedding_model = settings.GEMINI_EMBEDDING_MODEL.replace("models/", "")
 
         self.client = None
         if self.api_key and self.api_key != "your_gemini_api_key_here":
@@ -30,6 +30,35 @@ class GeminiService:
                 logger.info(f"Initialized Google GenAI client with model {self.model_name}")
             except Exception as e:
                 logger.warning(f"Could not initialize google-genai client SDK: {e}. Fallback heuristics active.")
+
+    def _call_generate(self, contents: list, response_mime_type: str = "application/json") -> Optional[str]:
+        if not self.client:
+            return None
+
+        # Candidate models to try in order of preference
+        models_to_try = [self.model_name, "gemini-1.5-flash", "gemini-2.0-flash-exp", "gemini-1.5-pro"]
+        # Deduplicate while preserving order
+        seen = set()
+        models = [m for m in models_to_try if not (m in seen or seen.add(m))]
+
+        for m in models:
+            try:
+                config = {"temperature": 0.2}
+                if response_mime_type:
+                    config["response_mime_type"] = response_mime_type
+
+                response = self.client.models.generate_content(
+                    model=m,
+                    contents=contents,
+                    config=config
+                )
+                if response and response.text:
+                    return response.text.strip()
+            except Exception as err:
+                logger.warning(f"Gemini generate content failed with model '{m}': {err}")
+                continue
+
+        return None
 
     def classify_complaint(self, text: str, image_bytes: Optional[bytes] = None) -> Dict[str, Any]:
         prompt = f"""
@@ -48,47 +77,38 @@ Return ONLY a valid JSON object with the following schema:
 }}
 """
 
-        if self.client:
+        contents = [prompt]
+        if image_bytes:
             try:
-                contents = [prompt]
-                if image_bytes:
-                    try:
-                        from google.genai import types
-                        contents.append(types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"))
-                    except Exception as img_err:
-                        logger.warning(f"Failed to attach image to Gemini payload: {img_err}")
+                from google.genai import types
+                contents.append(types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"))
+            except Exception as img_err:
+                logger.warning(f"Failed to attach image to Gemini payload: {img_err}")
 
-                response = self.client.models.generate_content(
-                    model=self.model_name,
-                    contents=contents,
-                    config={
-                        "response_mime_type": "application/json",
-                        "temperature": 0.2
-                    }
-                )
+        res_text = self._call_generate(contents, response_mime_type="application/json")
+        if res_text:
+            try:
+                parsed = json.loads(res_text)
+                category = parsed.get("category", "other").lower()
+                if category not in CATEGORY_DEPT_MAP:
+                    category = "other"
+                
+                dept_info = CATEGORY_DEPT_MAP.get(category, CATEGORY_DEPT_MAP["other"])
+                priority = parsed.get("priority", "medium").lower()
+                if priority not in ["low", "medium", "high", "critical"]:
+                    priority = "medium"
 
-                if response and response.text:
-                    parsed = json.loads(response.text.strip())
-                    category = parsed.get("category", "other").lower()
-                    if category not in CATEGORY_DEPT_MAP:
-                        category = "other"
-                    
-                    dept_info = CATEGORY_DEPT_MAP.get(category, CATEGORY_DEPT_MAP["other"])
-                    priority = parsed.get("priority", "medium").lower()
-                    if priority not in ["low", "medium", "high", "critical"]:
-                        priority = "medium"
-
-                    return {
-                        "category": category,
-                        "department_code": dept_info["code"],
-                        "department_name": dept_info["name"],
-                        "priority": priority,
-                        "extracted_location": parsed.get("extracted_location"),
-                        "photo_analysis_summary": parsed.get("photo_analysis_summary"),
-                        "ai_justification": parsed.get("ai_justification", f"Automated classification by Gemini AI model ({self.model_name}).")
-                    }
-            except Exception as err:
-                logger.error(f"Gemini API classification call failed: {err}. Using heuristic fallback.")
+                return {
+                    "category": category,
+                    "department_code": dept_info["code"],
+                    "department_name": dept_info["name"],
+                    "priority": priority,
+                    "extracted_location": parsed.get("extracted_location"),
+                    "photo_analysis_summary": parsed.get("photo_analysis_summary"),
+                    "ai_justification": parsed.get("ai_justification", "Automated classification by Gemini AI model.")
+                }
+            except Exception as parse_err:
+                logger.warning(f"Failed to parse Gemini JSON output: {parse_err}")
 
         # Fallback Heuristic Classifier
         text_lower = text.lower()
@@ -135,22 +155,21 @@ Return ONLY a valid JSON object with the following schema:
         }
 
     def generate_embedding(self, text: str) -> List[float]:
-        """
-        Generates text embedding vector using Gemini text-embedding-004 model.
-        Falls back to scikit-learn HashingVectorizer if API key is unconfigured.
-        """
         if self.client:
-            try:
-                response = self.client.models.embed_content(
-                    model=self.embedding_model,
-                    contents=text
-                )
-                if response and hasattr(response, "embedding") and response.embedding.values:
-                    return response.embedding.values
-            except Exception as err:
-                logger.error(f"Gemini embedding API call failed: {err}. Using fallback vector generation.")
+            models_to_try = [self.embedding_model, "text-embedding-004", "embedding-001"]
+            for m in models_to_try:
+                try:
+                    response = self.client.models.embed_content(
+                        model=m,
+                        contents=text
+                    )
+                    if response and hasattr(response, "embedding") and response.embedding.values:
+                        return response.embedding.values
+                except Exception as err:
+                    logger.warning(f"Gemini embedding failed with model '{m}': {err}")
+                    continue
 
-        # Fallback term-frequency HashingVectorizer (length 64) for local offline/testing execution
+        # Fallback term-frequency HashingVectorizer (length 64)
         try:
             from sklearn.feature_extraction.text import HashingVectorizer
             vectorizer = HashingVectorizer(n_features=64, norm='l2', alternate_sign=False)
@@ -158,7 +177,6 @@ Return ONLY a valid JSON object with the following schema:
             vec = X.toarray()[0].tolist()
             return [float(x) for x in vec]
         except Exception:
-            # Simple word-freq vector if sklearn fails
             words = text.lower().split()
             dim = 64
             vec = [0.0] * dim
@@ -178,16 +196,9 @@ Days Overdue Past SLA Deadline: {days_overdue} days
 
 Return a 2-paragraph professional supervisor escalation memo highlighting urgent priority and field crew dispatch requirement.
 """
-        if self.client:
-            try:
-                response = self.client.models.generate_content(
-                    model=self.model_name,
-                    contents=prompt
-                )
-                if response and response.text:
-                    return response.text.strip()
-            except Exception as err:
-                logger.error(f"Gemini escalation drafting failed: {err}")
+        res_text = self._call_generate([prompt], response_mime_type="")
+        if res_text:
+            return res_text
 
         return (
             f"URGENT SUPERVISOR ESCALATION: Complaint '{complaint_title}' in {ward} ({category}) has exceeded its SLA deadline by {days_overdue} day(s). "
@@ -201,16 +212,9 @@ Tracking ID: #{tracking_id}
 New Status: {new_status}
 Staff Notes: "{notes}"
 """
-        if self.client:
-            try:
-                response = self.client.models.generate_content(
-                    model=self.model_name,
-                    contents=prompt
-                )
-                if response and response.text:
-                    return response.text.strip()
-            except Exception as err:
-                logger.error(f"Gemini citizen update drafting failed: {err}")
+        res_text = self._call_generate([prompt], response_mime_type="")
+        if res_text:
+            return res_text
 
         return f"Status Update for tracking ID #{tracking_id}: Your report status is now '{new_status}'. Update notes: {notes}."
 
