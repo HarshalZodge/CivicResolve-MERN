@@ -202,7 +202,7 @@ export const TrackIssue: React.FC = () => {
                     {update.image_url && (
                       <div className="pt-2">
                         <span className="text-[11px] text-slate-400 font-semibold block mb-1">Attached Photo:</span>
-                        <img src={`http://localhost:8000${update.image_url}`} alt="Resolution" className="max-h-40 rounded-xl border border-slate-800 object-cover" />
+                        <img src={update.image_url.startsWith('http') ? update.image_url : `${window.location.origin}${update.image_url}`} alt="Resolution" className="max-h-40 rounded-xl border border-slate-800 object-cover" />
                       </div>
                     )}
                   </div>

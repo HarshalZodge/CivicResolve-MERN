@@ -6,10 +6,19 @@ import type {
   AnalyticsSummary
 } from '../types';
 
-const API_BASE_URL = 'http://localhost:8000/api';
+// In production, fallback to relative '/api' or window.location.origin + '/api'
+const getBaseUrl = () => {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL;
+  }
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/api`;
+  }
+  return 'http://localhost:8000/api';
+};
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: getBaseUrl(),
 });
 
 api.interceptors.request.use((config) => {
