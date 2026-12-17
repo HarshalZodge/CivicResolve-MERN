@@ -1,77 +1,75 @@
-# CivicResolve — AI-Powered Civic Grievance Redressal Agent
+# CivicResolve
 
-CivicResolve is a modern, end-to-end web application that empowers citizens to report civic grievances (potholes, garbage spills, water leakage, electrical hazards, streetlight blackouts, sanitation defects) while using **Google Gemini 2.0 API** to automatically classify issues, assign municipal departments, calculate severity priority, detect duplicate complaints using vector embeddings, monitor SLA deadlines with automated supervisor escalation memos, and present comprehensive city-planner analytics.
+Report a neighbourhood issue, follow its progress, and see when a department misses its deadline.
 
----
+CivicResolve is a local demo for residents, municipal staff and developers. Try reporting a broken streetlight, then use the tracking ID to follow the ticket. Staff can review assignments and update the timeline.
 
-## Key Features
+**Use fictional data only.** Startup creates demo accounts with shared passwords. Keep the app on localhost. See [security notes](SECURITY.md).
 
-- **Google Gemini 2.0 Classification & Vision**: Analyzes citizen free text and uploaded photos to accurately extract location, assign department routing (`ROADS`, `WASTE`, `WATER`, `ELEC`, `HEALTH`), assess priority (`low`, `medium`, `high`, `critical`), and provide transparent AI reasoning.
-- **Duplicate Detection Engine**: Compares complaint vector embeddings (via Gemini / HashingVectorizer cosine similarity) within a 500-meter radius to merge co-reporters and boost priority instead of creating redundant tickets.
-- **Automated SLA Monitoring & Escalation**: In-app `APScheduler` checks open complaints every 5 minutes. Overdue items are marked `escalated`, and Gemini drafts a formal supervisor escalation memo added to the audit log.
-- **Public Citizen Tracking**: No-login-required lookup by Tracking ID (`CR-2026-XXXX`) featuring a visual vertical timeline stepper, assigned department details, and SLA deadline countdown.
-- **Staff Kanban & List Portal**: Department staff dashboard featuring Kanban board columns (`New`, `Assigned`, `In Progress`, `Resolved`, `Escalated`), filters by ward/priority, and resolution photo upload capability.
-- **City Admin Analytics**: Real-time KPI summary (total complaints, SLA breach rate, avg resolution hours) with interactive Recharts visualizations (category distributions, status pie, ward hotspots).
-- **Multi-Language (i18n)**: Seamless language switcher for English, Spanish, and Hindi.
+## How a complaint moves through the system
 
----
-
-## Tech Stack
-
-- **Backend**: FastAPI (Python 3.12) + SQLAlchemy ORM (SQLite) + `google-genai` SDK + `APScheduler` + `PyJWT` & `passlib`
-- **Frontend**: React 18 (Vite) + TypeScript + Tailwind CSS v4 + Lucide React + Recharts
-- **Database**: SQLite (`civicresolve.db`)
-
----
-
-## Getting Started
-
-### Prerequisites
-- **Python**: Version 3.11 or 3.12 (managed via `uv` or standard Python `venv`)
-- **Node.js**: Version 18+ and `npm`
-
----
-
-### 1. Backend Setup
-
-```bash
-# Navigate to backend directory
-cd backend
-
-# Create & activate Python 3.12 virtual environment
-uv venv .venv --python 3.12
-# On Windows:
-.venv\Scripts\activate
-
-# Install pinned dependencies
-uv pip install -r requirements.txt
-
-# Configure Environment (.env file is pre-configured, add your Gemini API Key if available)
-# GEMINI_API_KEY=your_gemini_api_key_here
-
-# Run Automated Phase 1 Verification Tests & Seed Data
-python test_pipeline.py
-
-# Start FastAPI Server (Runs on http://localhost:8000)
-uvicorn app.main:app --reload --port 8000
+```mermaid
+flowchart TD
+  A[Resident report] --> B[FastAPI]
+  B --> C{Classification}
+  C --> D[Gemini with optional photo]
+  C --> E[Text rules as fallback]
+  D --> F[Check for nearby duplicates]
+  E --> F
+  F --> G[(SQLite complaint records)]
+  G --> H[Staff dashboard]
+  G --> I[Resident tracking timeline]
+  J[Five-minute deadline check] --> K[Escalate overdue open tickets]
+  K --> G
 ```
 
----
+The fallback uses English keywords and cannot inspect photos. Review suggested priorities and department assignments manually. The scheduled task records escalations in the audit timeline.
 
-### 2. Frontend Setup
+## Local Docker demo
 
-```bash
-# Open a new terminal and navigate to frontend directory
+From the repository root with Docker running, build the React 19 interface and serve it through FastAPI.
+
+```sh
+docker build -t civicresolve .
+docker run --rm -p 127.0.0.1:8000:8000 civicresolve
+```
+
+Open [the app](http://localhost:8000). Stopping this disposable container removes its database and uploads.
+
+## Development setup
+
+Use Python 3.12 and Node.js 24. Run these commands from a fresh clone in two terminals.
+
+### API
+
+```sh
+cd backend
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+In Windows PowerShell use `.\.venv\Scripts\Activate.ps1` for activation. Check [API health](http://localhost:8000/api/health) for `"status": "online"` and explore [Swagger](http://localhost:8000/docs).
+
+Leave `GEMINI_API_KEY` unset for local rules. To enable Gemini, set it in an untracked `backend/.env`. You can also set `GEMINI_MODEL_NAME` and `GEMINI_EMBEDDING_MODEL` there. With a key configured, report content and photos may be sent to Google.
+
+### Web interface
+
+```sh
 cd frontend
-
-# Install npm packages
-npm install
-
-# Start Vite Development Server (Runs on http://localhost:5173)
+npm ci
 npm run dev
 ```
 
----
+The browser defaults to a same-origin API. For separate development servers, create **frontend/.env.local** with this line before starting Vite.
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:8000/api
+```
+
+Open [the development interface](http://localhost:5173). Restart Vite after changing its environment.
 
 ## Seed Accounts for Testing
 
@@ -84,10 +82,7 @@ The system automatically populates sample complaints, departments, and test user
 | **Waste Staff** | `waste.staff@civicresolve.gov` | `password123` | Waste Management |
 | **Citizen** | `citizen@civicresolve.gov` | `password123` | Citizen |
 
----
 
-## Verification & API Endpoints
+## Contributing
 
-- **Swagger API Documentation**: `http://localhost:8000/docs`
-- **API Healthcheck**: `GET http://localhost:8000/api/health`
-- **Public Tracking**: `GET http://localhost:8000/api/complaints/track/CR-2026-1001`
+See [the contributor guide](CONTRIBUTING.md) for checks and a first test case. Please use [private reporting](SECURITY.md) for sensitive findings.

@@ -78,7 +78,7 @@ Return ONLY a valid JSON object with the following schema:
 """
 
         contents = [prompt]
-        if image_bytes:
+        if image_bytes and self.client:
             try:
                 from google.genai import types
                 contents.append(types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"))
@@ -142,7 +142,7 @@ Return ONLY a valid JSON object with the following schema:
             just = "General civic request analyzed. Routed for default departmental assessment."
 
         dept_info = CATEGORY_DEPT_MAP[cat]
-        photo_summary = "Photo uploaded and analyzed for structural defect severity." if image_bytes else None
+        photo_summary = "Photo analysis unavailable. Classification used the report text only." if image_bytes else None
 
         return {
             "category": cat,
