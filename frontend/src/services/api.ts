@@ -5,20 +5,31 @@ import type {
   ComplaintAnalyzeResponse,
   AnalyticsSummary
 } from '../types';
+import {
+  resolveApiBaseUrl,
+  resolveAssetUrl,
+  extractApiErrorMessage,
+} from '../utils/apiHelpers';
 
 // In production, fallback to relative '/api' or window.location.origin + '/api'
 const getBaseUrl = () => {
-  if (import.meta.env.VITE_API_BASE_URL) {
-    return import.meta.env.VITE_API_BASE_URL;
-  }
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}/api`;
-  }
-  return 'http://localhost:8000/api';
+  return resolveApiBaseUrl(
+    import.meta.env.VITE_API_BASE_URL,
+    typeof window !== 'undefined' ? window.location.origin : undefined
+  );
+};
+
+export const getAssetUrl = (pathOrUrl?: string | null): string | null => {
+  return resolveAssetUrl(pathOrUrl, getBaseUrl());
+};
+
+export const getApiErrorMessage = (err: unknown, fallback: string): string => {
+  return extractApiErrorMessage(err, fallback);
 };
 
 const api = axios.create({
   baseURL: getBaseUrl(),
+  timeout: 15000,
 });
 
 api.interceptors.request.use((config) => {
@@ -28,6 +39,23 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = String(error?.config?.url || '');
+    const isAuthAttempt = url.includes('/auth/login') || url.includes('/auth/register');
+
+    if (status === 401 && !isAuthAttempt && typeof window !== 'undefined') {
+      localStorage.removeItem('civic_token');
+      localStorage.removeItem('civic_user');
+      window.dispatchEvent(new CustomEvent('civic:unauthorized'));
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 export const authService = {
   async register(data: any) {
@@ -99,8 +127,11 @@ export const complaintService = {
     return res.data;
   },
 
-  async track(trackingId: string): Promise<Complaint> {
-    const res = await api.get(`/complaints/track/${trackingId}`);
+  async track(trackingId: string, trackingToken?: string): Promise<Complaint> {
+    const headers = trackingToken ? { 'X-Tracking-Token': trackingToken } : undefined;
+    const res = await api.get(`/complaints/track/${encodeURIComponent(trackingId.trim())}`, {
+      headers,
+    });
     return res.data;
   }
 };

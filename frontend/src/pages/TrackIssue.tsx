@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { complaintService } from '../services/api';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { complaintService, getApiErrorMessage, getAssetUrl } from '../services/api';
 import type { Complaint } from '../types';
 import { useI18n } from '../context/i18nContext';
 import { Search, MapPin, Building, Calendar, Clock, User } from 'lucide-react';
 
 export const TrackIssue: React.FC = () => {
   const { t } = useI18n();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [trackingIdInput, setTrackingIdInput] = useState('');
   const [complaint, setComplaint] = useState<Complaint | null>(null);
@@ -14,27 +15,28 @@ export const TrackIssue: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const queryId = searchParams.get('id');
+  const navToken = (location.state as { trackingToken?: string } | null)?.trackingToken;
 
-  useEffect(() => {
-    if (queryId) {
-      setTrackingIdInput(queryId);
-      fetchComplaint(queryId);
-    }
-  }, [queryId]);
-
-  const fetchComplaint = async (id: string) => {
+  const fetchComplaint = useCallback(async (id: string, token?: string) => {
     setLoading(true);
     setError(null);
     try {
-      const data = await complaintService.track(id);
+      const data = await complaintService.track(id, token);
       setComplaint(data);
     } catch (err: any) {
-      setError(err.response?.data?.detail || `No complaint found for tracking ID '${id}'`);
+      setError(getApiErrorMessage(err, `No complaint found for tracking ID '${id}'`));
       setComplaint(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (queryId) {
+      setTrackingIdInput(queryId);
+      fetchComplaint(queryId, navToken);
+    }
+  }, [queryId, navToken, fetchComplaint]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,6 +165,31 @@ export const TrackIssue: React.FC = () => {
                 <p className="text-slate-300">{complaint.ai_justification}</p>
               </div>
             )}
+
+            {(complaint.image_url || complaint.resolution_image_url) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                {complaint.image_url && getAssetUrl(complaint.image_url) && (
+                  <div className="space-y-2">
+                    <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">Evidence Photo</span>
+                    <img
+                      src={getAssetUrl(complaint.image_url)!}
+                      alt="Complaint evidence"
+                      className="max-h-56 rounded-2xl border border-slate-800 object-cover"
+                    />
+                  </div>
+                )}
+                {complaint.resolution_image_url && getAssetUrl(complaint.resolution_image_url) && (
+                  <div className="space-y-2">
+                    <span className="text-xs font-semibold text-emerald-400 uppercase tracking-wider block">Resolution Photo</span>
+                    <img
+                      src={getAssetUrl(complaint.resolution_image_url)!}
+                      alt="Resolution verification"
+                      className="max-h-56 rounded-2xl border border-emerald-500/30 object-cover"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Vertical Visual Timeline Stepper */}
@@ -173,8 +200,8 @@ export const TrackIssue: React.FC = () => {
             </h3>
 
             <div className="relative pl-6 space-y-8 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-800">
-              {complaint.updates.map((update) => (
-                <div key={update.id} className="relative flex items-start gap-4 group">
+              {complaint.updates.map((update,i) => (
+                <div key={update.id} style={{animationDelay: Math.min(i,8)*70+"ms"}} className="cr-step relative flex items-start gap-4 group">
                   <div className={`absolute -left-6 top-1 w-5 h-5 rounded-full border-2 bg-slate-900 flex items-center justify-center ${
                     update.new_status === 'resolved' ? 'border-emerald-500 bg-emerald-500/20 text-emerald-400' :
                     update.new_status === 'escalated' ? 'border-rose-500 bg-rose-500/20 text-rose-400' :
@@ -199,10 +226,10 @@ export const TrackIssue: React.FC = () => {
                       {update.message}
                     </p>
 
-                    {update.image_url && (
+                    {update.image_url && getAssetUrl(update.image_url) && (
                       <div className="pt-2">
                         <span className="text-[11px] text-slate-400 font-semibold block mb-1">Attached Photo:</span>
-                        <img src={update.image_url.startsWith('http') ? update.image_url : `${window.location.origin}${update.image_url}`} alt="Resolution" className="max-h-40 rounded-xl border border-slate-800 object-cover" />
+                        <img src={getAssetUrl(update.image_url)!} alt="Resolution" className="max-h-40 rounded-xl border border-slate-800 object-cover" />
                       </div>
                     )}
                   </div>

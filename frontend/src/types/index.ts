@@ -30,6 +30,7 @@ export interface ComplaintUpdate {
 export interface Complaint {
   id: number;
   tracking_id: string;
+  tracking_token?: string;
   user_id?: number;
   title: string;
   description: string;
@@ -41,6 +42,7 @@ export interface Complaint {
   location_lng?: number;
   location_address?: string;
   image_url?: string;
+  resolution_image_url?: string;
   status: 'new' | 'assigned' | 'in_progress' | 'resolved' | 'escalated';
   priority: 'low' | 'medium' | 'high' | 'critical';
   report_count: number;

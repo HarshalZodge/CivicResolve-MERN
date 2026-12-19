@@ -1,6 +1,7 @@
+import {District} from '../District'
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { authService } from '../services/api';
+import { authService, getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/i18nContext';
 import { Building2, UserCheck, Lock, Mail, User } from 'lucide-react';
@@ -13,7 +14,7 @@ export const Register: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'citizen' | 'staff'>('citizen');
+  const [role] = useState<'citizen'>('citizen');
   const [ward, setWard] = useState('Ward 1 (Central)');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,19 +30,18 @@ export const Register: React.FC = () => {
         password,
         role,
         ward,
-        department_id: role === 'staff' ? 1 : undefined
       });
       setAuthUser(data.access_token, data.user);
-      navigate(role === 'staff' ? '/staff' : '/report');
+      navigate('/report');
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Registration failed.');
+      setError(getApiErrorMessage(err, 'Registration failed.'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto py-12 px-4">
+    <div className="cr-auth"><aside><District/><h2>{t("app_name")}</h2><p>{t("tagline")}</p></aside><div className="max-w-md mx-auto py-12 px-4">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-6 shadow-2xl">
         
         <div className="text-center space-y-2">
@@ -107,14 +107,10 @@ export const Register: React.FC = () => {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Account Role</label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as any)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-teal-500"
-              >
-                <option value="citizen">Citizen</option>
-                <option value="staff">Dept Staff</option>
-              </select>
+              <div className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200">
+                Citizen
+              </div>
+              <p className="text-[10px] text-slate-500 mt-1">Staff accounts are admin-provisioned.</p>
             </div>
 
             <div>
@@ -148,6 +144,6 @@ export const Register: React.FC = () => {
         </div>
 
       </div>
-    </div>
+    </div></div>
   );
 };

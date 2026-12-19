@@ -1,6 +1,7 @@
+import {District} from '../District'
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { authService } from '../services/api';
+import { authService, getApiErrorMessage } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/i18nContext';
 import { Building2, LogIn, Lock, Mail } from 'lucide-react';
@@ -28,7 +29,7 @@ export const Login: React.FC = () => {
         navigate('/report');
       }
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Login failed. Please check your credentials.');
+      setError(getApiErrorMessage(err, 'Login failed. Please check your credentials.'));
     } finally {
       setLoading(false);
     }
@@ -36,11 +37,12 @@ export const Login: React.FC = () => {
 
   const handleQuickLogin = (demoEmail: string) => {
     setEmail(demoEmail);
-    setPassword('password123');
+    setPassword('');
+    setError(null);
   };
 
   return (
-    <div className="max-w-md mx-auto py-12 px-4">
+    <div className="cr-auth"><aside><District/><h2>{t("app_name")}</h2><p>{t("tagline")}</p></aside><div className="max-w-md mx-auto py-12 px-4">
       <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 space-y-6 shadow-2xl">
         
         <div className="text-center space-y-2">
@@ -100,27 +102,40 @@ export const Login: React.FC = () => {
 
         {/* Demo Quick Logins */}
         <div className="border-t border-slate-800 pt-4 space-y-2 text-center">
-          <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold block">Demo Quick Login Fill:</span>
+          <span className="text-[11px] text-slate-500 uppercase tracking-wider font-semibold block">
+            Demo Quick Login Fill (Email Only):
+          </span>
           <div className="flex flex-wrap justify-center gap-2">
             <button
+              type="button"
               onClick={() => handleQuickLogin('staff@civicresolve.gov')}
               className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold rounded-lg"
             >
               Roads Staff
             </button>
             <button
+              type="button"
               onClick={() => handleQuickLogin('waste.staff@civicresolve.gov')}
               className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-teal-400 text-xs font-semibold rounded-lg"
             >
               Waste Staff
             </button>
             <button
+              type="button"
               onClick={() => handleQuickLogin('admin@civicresolve.gov')}
               className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-rose-400 text-xs font-semibold rounded-lg"
             >
               City Admin
             </button>
+            <button
+              type="button"
+              onClick={() => handleQuickLogin('citizen@civicresolve.gov')}
+              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs font-semibold rounded-lg"
+            >
+              Citizen
+            </button>
           </div>
+          <p className="text-[10px] text-slate-500">Enter the account password above after selecting an email.</p>
         </div>
 
         <div className="text-center text-xs text-slate-400">
@@ -128,6 +143,6 @@ export const Login: React.FC = () => {
         </div>
 
       </div>
-    </div>
+    </div></div>
   );
 };

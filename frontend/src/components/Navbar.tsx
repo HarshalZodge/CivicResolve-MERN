@@ -25,9 +25,7 @@ export const Navbar: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-xl tracking-tight text-white">{t('app_name')}</span>
-              <span className="px-2 py-0.5 text-[10px] font-semibold bg-teal-500/20 text-teal-400 border border-teal-500/30 rounded-full">AI 2.0</span>
             </div>
-            <p className="text-[11px] text-slate-400 hidden sm:block">{t('tagline')}</p>
           </div>
         </Link>
 
@@ -57,7 +55,7 @@ export const Navbar: React.FC = () => {
             {t('track_issue')}
           </Link>
 
-          <Link
+          {(user?.role==='admin'||user?.role==='staff') && (<Link
             to="/staff"
             className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
               isActive('/staff')
@@ -67,7 +65,7 @@ export const Navbar: React.FC = () => {
           >
             <LayoutDashboard className="w-4 h-4 text-amber-400" />
             {t('staff_portal')}
-          </Link>
+          </Link>)}
 
           <Link
             to="/analytics"
@@ -88,7 +86,7 @@ export const Navbar: React.FC = () => {
           {/* Language Selector */}
           <div className="relative flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs">
             <Globe className="w-3.5 h-3.5 text-slate-400 mr-1.5" />
-            <select
+            <select aria-label="Language"
               value={lang}
               onChange={(e) => setLang(e.target.value as Language)}
               className="bg-transparent text-slate-200 font-medium focus:outline-none cursor-pointer pr-1"
@@ -101,24 +99,8 @@ export const Navbar: React.FC = () => {
 
           {/* User Auth Info */}
           {user ? (
-            <div className="flex items-center gap-2">
-              <div className="text-right hidden lg:block">
-                <div className="text-xs font-semibold text-slate-200">{user.name}</div>
-                <div className="text-[10px] text-teal-400 uppercase tracking-wider font-bold">
-                  {user.role} {user.ward ? `• ${user.ward}` : ''}
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  logout();
-                  navigate('/login');
-                }}
-                className="p-2 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-400 text-slate-400 transition-colors"
-                title={t('logout')}
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
+ <details key={location.pathname}><summary aria-label="Account"><b>{user.name.slice(0,1)}</b><span>{user.role} ▾</span></summary>
+ <div><strong>{user.name}</strong><p>{user.ward}</p><button onClick={()=>{logout();navigate('/login')}}><LogOut size={16}/>{t('logout')}</button></div></details>
           ) : (
             <div className="flex items-center gap-2">
               <Link

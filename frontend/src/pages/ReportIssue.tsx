@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { complaintService } from '../services/api';
+import { complaintService, getApiErrorMessage } from '../services/api';
 import type { ComplaintAnalyzeResponse, Complaint } from '../types';
 import { useI18n } from '../context/i18nContext';
 import {
@@ -25,13 +25,13 @@ const WARDS = [
 ];
 
 const CATEGORIES = [
-  { value: 'pothole', label: 'Pothole / Road Damage', deptId: 1 },
-  { value: 'garbage', label: 'Waste & Garbage Spill', deptId: 2 },
-  { value: 'water', label: 'Water Leakage / Pipe Burst', deptId: 3 },
-  { value: 'electricity', label: 'Electrical Hazard / Outage', deptId: 4 },
-  { value: 'sanitation', label: 'Drainage & Sewage Sanitation', deptId: 5 },
-  { value: 'streetlight', label: 'Streetlight Blackout', deptId: 4 },
-  { value: 'other', label: 'Other Civic Infrastructure', deptId: 1 }
+  { value: 'pothole', label: 'Pothole / Road Damage', deptId: 1, deptName: 'Roads & Infrastructure Department' },
+  { value: 'garbage', label: 'Waste & Garbage Spill', deptId: 2, deptName: 'Waste Management Department' },
+  { value: 'water', label: 'Water Leakage / Pipe Burst', deptId: 3, deptName: 'Water & Sanitation Department' },
+  { value: 'electricity', label: 'Electrical Hazard / Outage', deptId: 4, deptName: 'Electrical & Power Department' },
+  { value: 'sanitation', label: 'Drainage & Sewage Sanitation', deptId: 5, deptName: 'Health & Public Hygiene Department' },
+  { value: 'streetlight', label: 'Streetlight Blackout', deptId: 4, deptName: 'Electrical & Power Department' },
+  { value: 'other', label: 'Other Civic Infrastructure', deptId: 1, deptName: 'Roads & Infrastructure Department' }
 ];
 
 export const ReportIssue: React.FC = () => {
@@ -58,8 +58,17 @@ export const ReportIssue: React.FC = () => {
   const [overridePriority, setOverridePriority] = useState<string>('medium');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [submittedComplaint, setSubmittedComplaint] = useState<Complaint | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreview) {
+        URL.revokeObjectURL(photoPreview);
+      }
+    };
+  }, [photoPreview]);
 
   // Geolocation trigger
   const handleDetectLocation = () => {
@@ -96,15 +105,17 @@ export const ReportIssue: React.FC = () => {
         const url = await complaintService.uploadPhoto(file);
         setUploadedImageUrl(url);
       } catch (err: any) {
-        setUploadError(err.response?.data?.detail || 'Failed to upload photo.');
+        setUploadedImageUrl(null);
+        setUploadError(getApiErrorMessage(err, 'Failed to upload photo.'));
       }
     }
   };
 
   // Run Gemini AI Analysis
   const handleRunAiAnalysis = async () => {
+    setActionError(null);
     if (!description.trim() || description.length < 10) {
-      alert('Please provide a detailed description (at least 10 characters).');
+      setActionError('Please provide a detailed description (at least 10 characters).');
       return;
     }
 
@@ -125,7 +136,7 @@ export const ReportIssue: React.FC = () => {
       setOverridePriority(result.predicted_priority);
       setStep(3);
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'AI analysis failed. Proceeding with default values.');
+      setActionError(getApiErrorMessage(err, 'AI analysis failed. Please try again.'));
     } finally {
       setIsAnalyzing(false);
     }
@@ -133,6 +144,7 @@ export const ReportIssue: React.FC = () => {
 
   // Final Submit or Co-Reporter merge
   const handleFinalSubmit = async (linkAsDuplicate = false) => {
+    setActionError(null);
     setIsSubmitting(true);
     try {
       const res = await complaintService.submit({
@@ -153,7 +165,7 @@ export const ReportIssue: React.FC = () => {
       setSubmittedComplaint(res);
       setStep(4);
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Submission failed.');
+      setActionError(getApiErrorMessage(err, 'Submission failed.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -228,13 +240,20 @@ export const ReportIssue: React.FC = () => {
             </div>
           </div>
 
+          {actionError && (
+            <div className="p-3 bg-rose-950/60 border border-rose-500/40 rounded-xl text-xs text-rose-300">
+              {actionError}
+            </div>
+          )}
+
           <div className="flex justify-end pt-4 border-t border-slate-800">
             <button
               onClick={() => {
                 if (description.trim().length < 10) {
-                  alert('Please enter at least 10 characters for the description.');
+                  setActionError('Please enter at least 10 characters for the description.');
                   return;
                 }
+                setActionError(null);
                 setStep(2);
               }}
               className="px-6 py-3 bg-teal-600 hover:bg-teal-500 text-slate-950 font-bold rounded-xl text-sm transition-colors flex items-center gap-2"
@@ -329,6 +348,12 @@ export const ReportIssue: React.FC = () => {
             )}
           </div>
 
+          {actionError && (
+            <div className="p-3 bg-rose-950/60 border border-rose-500/40 rounded-xl text-xs text-rose-300">
+              {actionError}
+            </div>
+          )}
+
           <div className="flex items-center justify-between pt-4 border-t border-slate-800">
             <button
               onClick={() => setStep(1)}
@@ -396,7 +421,7 @@ export const ReportIssue: React.FC = () => {
                 <span>{t('duplicate_warning')}</span>
               </div>
               <p className="text-xs text-amber-200">
-                {t('co-reporter_msg')} Existing tracking ID: <strong className="text-white">#{analysisResult.existing_tracking_id}</strong> (Similarity match: {(analysisResult.similarity_score! * 100).toFixed(0)}%).
+                {t('co_reporter_msg')} Existing tracking ID: <strong className="text-white">#{analysisResult.existing_tracking_id}</strong> (Similarity match: {(analysisResult.similarity_score! * 100).toFixed(0)}%).
               </p>
               <div className="pt-2 flex gap-3">
                 <button
@@ -436,7 +461,7 @@ export const ReportIssue: React.FC = () => {
                 Department
               </label>
               <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-semibold text-teal-300">
-                {analysisResult.predicted_department_name}
+                {CATEGORIES.find(c => c.value === overrideCategory)?.deptName || analysisResult.predicted_department_name}
               </div>
             </div>
 
@@ -456,6 +481,12 @@ export const ReportIssue: React.FC = () => {
               </select>
             </div>
           </div>
+
+          {actionError && (
+            <div className="p-3 bg-rose-950/60 border border-rose-500/40 rounded-xl text-xs text-rose-300">
+              {actionError}
+            </div>
+          )}
 
           <div className="flex items-center justify-between pt-6 border-t border-slate-800">
             <button
@@ -513,7 +544,13 @@ export const ReportIssue: React.FC = () => {
 
           <div className="flex flex-wrap justify-center gap-4 pt-4">
             <button
-              onClick={() => navigate(`/track?id=${submittedComplaint.tracking_id}`)}
+              onClick={() =>
+                navigate(`/track?id=${encodeURIComponent(submittedComplaint.tracking_id)}`, {
+                  state: submittedComplaint.tracking_token
+                    ? { trackingToken: submittedComplaint.tracking_token }
+                    : undefined,
+                })
+              }
               className="px-6 py-3 bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm rounded-xl transition-colors"
             >
               View Live Timeline & SLA Countdown
@@ -522,7 +559,14 @@ export const ReportIssue: React.FC = () => {
               onClick={() => {
                 setStep(1);
                 setDescription('');
+                setLocationAddress('');
+                setLocationLat(undefined);
+                setLocationLng(undefined);
                 setPhotoPreview(null);
+                setUploadedImageUrl(null);
+                setUploadError(null);
+                setActionError(null);
+                setAnalysisResult(null);
                 setSubmittedComplaint(null);
               }}
               className="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-sm rounded-xl transition-colors"

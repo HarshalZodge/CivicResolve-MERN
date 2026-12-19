@@ -1,0 +1,99 @@
+@font-face{font-family:Geist;src:url('./geist.woff2') format('woff2');font-weight:100 900;font-display:swap}
+:root{--mint:#56efd2;--edge:#233449;--tile:#101d30;--color-slate-950:#071020;--color-slate-900:#101d30;--color-slate-800:#223348;--color-slate-500:#93a7bf;--color-slate-400:#afbed1;--color-teal-600:#37d8bb;--color-teal-500:#51e5cd}
+body,#root .font-sans{font-family:Geist,system-ui,sans-serif}
+#root>.min-h-screen{background:radial-gradient(ellipse at 70% 8%,#0e293d 0,transparent 52%),#070f1d}
+header.sticky{background:#081322e8;backdrop-filter:blur(20px);box-shadow:none}
+header.sticky>div{height:76px}
+header nav a{font-size:14px;padding:10px 13px}
+header nav svg{display:none}
+header select{max-width:115px}
+header details{position:relative}
+header summary{display:flex;gap:9px;align-items:center;cursor:pointer;list-style:none}
+header summary b{background:#183d42;color:var(--mint);border-radius:100%;padding:9px 13px}
+header details>div{position:absolute;right:0;top:115%;padding:16px;background:var(--tile);border:1px solid var(--edge);border-radius:14px;min-width:188px}
+header details button{display:flex;gap:8px;align-items:center;margin-top:10px}
+button,select{cursor:pointer}
+button,a,input,textarea,select{transition:background-color .2s,transform .2s,border-color .2s}
+:focus-visible{outline:2px solid var(--mint)!important;outline-offset:3px}
+input::placeholder,textarea::placeholder{color:#92a5ba}
+main>div{animation:cr-in .38s ease-out}
+@keyframes cr-in{from{opacity:0;transform:translateY(9px)}}
+@keyframes traffic{to{stroke-dashoffset:-48}}
+.lane{animation:traffic 3s linear infinite}
+.district{width:100%;filter:drop-shadow(0 12px 32px #19d6e51c)}
+.cr-home,.cr-auth{width:min(1160px,91%);margin:auto;padding:34px 0 65px}
+.cr-hero,.cr-auth{display:grid;align-items:center;grid-template-columns:1fr 1fr;gap:4%}
+.cr-hero{padding:12px 3% 15px;background:radial-gradient(ellipse at 77% 50%,#10566b55,transparent 48%)}
+.eyebrow,.cr-stats small{display:flex;align-items:center;gap:9px;font-weight:600;font-size:12px;color:var(--mint);letter-spacing:.1em;text-transform:uppercase}
+.cr-hero h1,.cr-auth aside h2{font-weight:690;letter-spacing:-.065em;font-size:clamp(48px,6.2vw,90px);line-height:1.03;margin:22px 0;color:#f4fafc}
+.cr-hero em{font-style:normal;color:var(--mint)}
+.cr-hero p,.cr-auth aside p{max-width:420px;color:#b5c7db;font-size:18px;line-height:1.6}
+.cr-cta,.cr-lookup button,.cr-section a{display:inline-flex;align-items:center;justify-content:center;gap:14px;font-weight:600}
+.cr-cta{padding:15px 22px;background:var(--mint);color:#072321;border-radius:12px;margin:24px 0}
+.cr-cta:hover{transform:translateY(-3px);background:#98f9e7}
+.cr-lookup,.cr-section{display:flex;align-items:center;gap:14px}
+.cr-lookup{padding:12px 13px 12px 24px;border-radius:17px;background:#112338;border:1px solid #33516a;color:#bfd5e6}
+.cr-lookup input{flex:1;min-width:0;padding:9px 0}
+.cr-lookup button{border-radius:10px;background:#244559;color:#b4fff2;padding:11px 18px}
+.cr-section{justify-content:space-between;margin:32px 0 15px}
+.cr-section h2{font-size:21px;font-weight:610;letter-spacing:-.03em}
+.cr-section a{font-size:14px;color:var(--mint);gap:5px}
+.cr-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.cr-stats>div,.cr-wait{background:#101e31cc;border:1px solid var(--edge);border-radius:17px;padding:20px}
+.cr-stats small{color:#b3c4d9;letter-spacing:.045em}
+.cr-stats b{display:block;font-size:34px;font-weight:600;letter-spacing:-.04em;margin-top:10px;font-variant-numeric:tabular-nums}
+.cr-stats>div:nth-child(2) b{color:var(--mint)}
+.cr-stats>div:last-child b{color:#ffa6ab}
+.cr-wait{height:110px;background:linear-gradient(95deg,#102039,#27415a,#102039);background-size:200%;animation:load-cr 1.4s linear infinite}
+@keyframes load-cr{to{background-position:-200%}}
+.cr-auth{max-width:1050px}
+.cr-auth aside h2{font-size:50px;margin:10px 0}
+.cr-auth aside svg.district{max-width:420px}
+.cr-auth>div{width:100%;padding:14px 0}
+.cr-auth>div>div{background:#111e31db;border-color:#30435c;box-shadow:0 24px 60px #02091744}
+.cr-board{max-width:1560px}
+.cr-columns{display:grid;grid-template-columns:repeat(5,minmax(228px,1fr));gap:14px;overflow:auto;padding-bottom:16px}
+.cr-columns>div{min-width:0;padding:10px;border-radius:18px}
+.cr-columns [role=button]{background:#14243b;border-color:#2a405a;box-shadow:none;overflow-wrap:anywhere}
+.cr-columns [role=button]:hover{border-color:var(--mint);transform:translateY(-2px)}
+.cr-columns [role=button] h3{font-size:15px}
+.cr-columns .overflow-y-auto{padding:3px}
+.cr-step{animation:cr-in .45s ease backwards}
+main .text-xs{font-size:13px}
+main .text-3xl{letter-spacing:-.035em}
+main .rounded-3xl{border-radius:20px}
+main .shadow-xl{box-shadow:0 10px 30px #02071526}
+@media(max-width:1100px){
+header.sticky>div{height:auto;padding:12px 4%;flex-wrap:wrap;gap:8px}
+header.sticky nav{order:3;display:flex;width:100%;overflow:auto;white-space:nowrap}
+header.sticky nav a{flex:none;font-size:13px;padding:7px 10px}
+.cr-auth aside h2{font-size:38px}
+}
+@media(max-width:760px){
+.cr-hero,.cr-auth{display:block}
+.cr-hero{padding:0}
+.cr-hero h1{font-size:clamp(44px,12vw,68px)}
+.cr-hero p{font-size:16px}
+.cr-hero .district{max-width:310px;margin:-10px auto 0}
+.cr-auth aside{display:none}
+.cr-auth{padding-top:12px}
+.cr-auth>div>div{padding:21px}
+.cr-lookup{padding:12px;gap:8px;flex-wrap:wrap}
+.cr-lookup button{width:100%}
+.cr-stats{grid-template-columns:repeat(2,1fr);gap:8px}
+.cr-stats>div{padding:13px}
+.cr-stats small{font-size:10px}
+.cr-section h2{font-size:16px}
+.cr-section a{font-size:12px}
+.cr-columns{grid-template-columns:1fr}
+.cr-board .flex{flex-wrap:wrap}
+header.sticky>div>a{gap:6px}
+header.sticky>div>a span{font-size:16px}
+header select{max-width:48px}
+header.sticky>div>div{gap:5px}
+header.sticky>div>div svg{display:none}
+header summary span{display:none}
+main input,main select,main textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main form.flex>input{min-width:0}.cr-columns [role=button] h4{font-size:15px;line-height:1.4}.cr-columns [role=button]>div:first-child{flex-wrap:wrap;gap:6px}

@@ -3,7 +3,12 @@
 backend/.venv/
 node_modules/
 frontend/node_modules/
+server/node_modules/
+dist/
+build/
 frontend/dist/
+server/dist/
+coverage/
 
 # Local databases & uploads
 *.db
@@ -11,18 +16,40 @@ frontend/dist/
 backend/civicresolve.db
 backend/uploads/*
 !backend/uploads/.gitkeep
+server/uploads/*
+!server/uploads/.gitkeep
 
-# Environment variables
+# Environment variables (keep .env.example trackable)
 .env
+.env.*
 backend/.env
+server/.env
+.env.local
+.env.*.local
+!.env.example
+!backend/.env.example
+!server/.env.example
 
-# System & IDE files
+# Credentials & secrets
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*serviceAccount*.json
+
+# System, IDE & temporary files
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-
-.env.local
-.env.*.local
 __pycache__/
 *.py[cod]
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp
+*.temp
+.cache/
+tmp/

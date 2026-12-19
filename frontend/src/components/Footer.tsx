@@ -19,11 +19,11 @@ export const Footer: React.FC = () => {
         <div className="flex items-center gap-6 text-slate-400">
           <div className="flex items-center gap-1.5 text-teal-400">
             <Cpu className="w-4 h-4" />
-            <span>Powered by Google Gemini 2.0</span>
+            <span>Assisted routing</span>
           </div>
           <div className="flex items-center gap-1.5 text-sky-400">
             <ShieldCheck className="w-4 h-4" />
-            <span>Encrypted SLA Governance</span>
+            <span>Service deadlines</span>
           </div>
         </div>
 

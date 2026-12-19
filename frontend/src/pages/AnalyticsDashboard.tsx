@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { analyticsService } from '../services/api';
+import React, { useCallback, useEffect, useState } from 'react';
+import { analyticsService, getApiErrorMessage } from '../services/api';
 import type { AnalyticsSummary } from '../types';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie
@@ -11,15 +11,22 @@ const COLORS = ['#0284C7', '#6366F1', '#F59E0B', '#10B981', '#F43F5E', '#8B5CF6'
 export const AnalyticsDashboard: React.FC = () => {
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadSummary = useCallback(() => {
+    setLoading(true);
+    setError(null);
     analyticsService.getSummary()
-      .then(data => setSummary(data))
-      .catch(err => console.error(err))
+      .then((data) => setSummary(data))
+      .catch((err) => setError(getApiErrorMessage(err, 'Failed to load analytics summary.')))
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading || !summary) {
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
+  if (loading) {
     return (
       <div className="max-w-7xl mx-auto py-16 text-center text-slate-400">
         <div className="w-8 h-8 border-4 border-teal-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
@@ -27,6 +34,39 @@ export const AnalyticsDashboard: React.FC = () => {
       </div>
     );
   }
+
+  if (error || !summary) {
+    return (
+      <div className="max-w-3xl mx-auto py-16 px-4">
+        <div className="bg-rose-950/60 border border-rose-500/40 rounded-3xl p-8 text-center space-y-4">
+          <p className="text-sm text-rose-200">{error || 'Analytics data is currently unavailable.'}</p>
+          <button
+            onClick={loadSummary}
+            className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (summary.total_complaints === 0) {
+    return (
+      <div className="max-w-4xl mx-auto py-16 px-4">
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-2 shadow-xl">
+          <BarChart3 className="w-8 h-8 text-indigo-400 mx-auto" />
+          <h2 className="text-xl font-bold text-white">No Grievances Recorded Yet</h2>
+          <p className="text-xs text-slate-400">Analytics and hotspot charts will populate once civic grievances are submitted.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const resolvedRate =
+    summary.total_complaints > 0
+      ? ((summary.resolved_count / summary.total_complaints) * 100).toFixed(1)
+      : '0.0';
 
   // Transform dicts to Recharts format
   const categoryData = Object.entries(summary.by_category).map(([name, count]) => ({
@@ -91,8 +131,8 @@ export const AnalyticsDashboard: React.FC = () => {
             <span className="text-xs font-semibold uppercase tracking-wider">Resolved Rate</span>
             <CheckCircle2 className="w-5 h-5 text-emerald-400" />
           </div>
-          <div className="text-3xl font-black text-emerald-400">{summary.resolved_count}</div>
-          <div className="text-xs text-slate-500 mt-1">Closed & Verified</div>
+          <div className="text-3xl font-black text-emerald-400">{resolvedRate}%</div>
+          <div className="text-xs text-slate-500 mt-1">{summary.resolved_count} Closed & Verified</div>
         </div>
 
       </div>

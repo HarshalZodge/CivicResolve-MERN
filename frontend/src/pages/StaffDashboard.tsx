@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { staffService } from '../services/api';
+import { staffService, getApiErrorMessage } from '../services/api';
+import { ALLOWED_NEXT_STATUSES } from '../utils/apiHelpers';
 import type { Complaint } from '../types';
 import {
   LayoutDashboard,
@@ -16,11 +17,13 @@ import {
 const WARDS = ['All Wards', 'Ward 1 (Central)', 'Ward 2 (North)', 'Ward 3 (East)', 'Ward 4 (South)', 'Ward 5 (West)'];
 
 export const StaffDashboard: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
 
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const [complaints, setComplaints] = useState<Complaint[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Filters
   const [statusFilter] = useState('all');
@@ -33,17 +36,29 @@ export const StaffDashboard: React.FC = () => {
   const [newStatus, setNewStatus] = useState('in_progress');
   const [updateNote, setUpdateNote] = useState('');
   const [uploadedResUrl, setUploadedResUrl] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [isSubmittingUpdate, setIsSubmittingUpdate] = useState(false);
 
-  useEffect(() => {
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-    loadComplaints();
-  }, [user, statusFilter, wardFilter, priorityFilter, sortBy]);
+  const openComplaintModal = (complaint: Complaint) => {
+    setSelectedComplaint(complaint);
+    setNewStatus(complaint.status);
+    setUpdateNote('');
+    setUploadedResUrl(null);
+    setModalError(null);
+  };
 
-  const loadComplaints = async () => {
+  const closeComplaintModal = () => {
+    setSelectedComplaint(null);
+    setUpdateNote('');
+    setUploadedResUrl(null);
+    setModalError(null);
+  };
+
+  const isAuthorizedStaff = user?.role === 'staff' || user?.role === 'admin';
+
+  const loadComplaints = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const data = await staffService.getComplaints({
         ward: wardFilter !== 'All Wards' ? wardFilter : undefined,
@@ -52,23 +67,41 @@ export const StaffDashboard: React.FC = () => {
         sort_by: sortBy
       });
       setComplaints(data);
-    } catch (err) {
-      console.error('Failed to load staff complaints:', err);
+    } catch (err: any) {
+      setError(getApiErrorMessage(err, 'Failed to load staff complaints.'));
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [wardFilter, statusFilter, priorityFilter, sortBy]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+    if (!isAuthorizedStaff) return;
+    loadComplaints();
+  }, [authLoading, user, isAuthorizedStaff, navigate, loadComplaints]);
 
   const handleResolutionPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setModalError(null);
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       if (file.size > 5 * 1024 * 1024) {
-        alert('Resolution photo exceeds 5MB limit.');
+        setModalError('Resolution photo exceeds 5MB limit.');
+        return;
+      }
+      if (!['image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
+        setModalError('Only JPG and PNG format images are allowed.');
         return;
       }
       try {
         const url = await staffService.uploadResolutionPhoto(file);
         setUploadedResUrl(url);
-      } catch {
-        alert('Photo upload failed.');
+      } catch (err: any) {
+        setUploadedResUrl(null);
+        setModalError(getApiErrorMessage(err, 'Photo upload failed.'));
       }
     }
   };
@@ -77,6 +110,7 @@ export const StaffDashboard: React.FC = () => {
     e.preventDefault();
     if (!selectedComplaint) return;
 
+    setModalError(null);
     setIsSubmittingUpdate(true);
     try {
       const updated = await staffService.updateStatus(selectedComplaint.id, {
@@ -86,11 +120,9 @@ export const StaffDashboard: React.FC = () => {
       });
 
       setComplaints(prev => prev.map(c => c.id === updated.id ? updated : c));
-      setSelectedComplaint(null);
-      setUpdateNote('');
-      setUploadedResUrl(null);
+      closeComplaintModal();
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to update status.');
+      setModalError(getApiErrorMessage(err, 'Failed to update status.'));
     } finally {
       setIsSubmittingUpdate(false);
     }
@@ -111,15 +143,51 @@ export const StaffDashboard: React.FC = () => {
 
   // Group complaints by status for Kanban Board
   const kanbanColumns = [
-    { id: 'new', title: 'New Lodge', color: 'border-sky-500 text-sky-400 bg-sky-500/10' },
+    { id: 'new', title: 'New complaints', color: 'border-sky-500 text-sky-400 bg-sky-500/10' },
     { id: 'assigned', title: 'Assigned', color: 'border-indigo-500 text-indigo-400 bg-indigo-500/10' },
     { id: 'in_progress', title: 'In Progress', color: 'border-amber-500 text-amber-400 bg-amber-500/10' },
     { id: 'resolved', title: 'Resolved', color: 'border-emerald-500 text-emerald-400 bg-emerald-500/10' },
-    { id: 'escalated', title: 'Escalated (SLA Overdue)', color: 'border-rose-500 text-rose-400 bg-rose-500/10' }
+    { id: 'escalated', title: 'Escalated', color: 'border-rose-500 text-rose-400 bg-rose-500/10' }
   ];
 
+  if (authLoading) {
+    return (
+      <div className="max-w-7xl mx-auto py-16 text-center text-slate-400">
+        <div className="w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        Verifying Staff Access...
+      </div>
+    );
+  }
+
+  if (user && !isAuthorizedStaff) {
+    return (
+      <div className="max-w-2xl mx-auto py-16 px-4">
+        <div className="bg-slate-900 border border-rose-500/40 rounded-3xl p-8 text-center space-y-4 shadow-2xl">
+          <h2 className="text-xl font-bold text-white">Staff or Administrator Access Required</h2>
+          <p className="text-xs text-slate-400">
+            Your account ({user.email}) has role <strong className="text-teal-400 uppercase">{user.role}</strong>. Please sign in with a municipal staff or administrator account to manage grievances.
+          </p>
+          <div className="flex justify-center gap-3 pt-2">
+            <button
+              onClick={() => navigate('/report')}
+              className="px-5 py-2.5 bg-teal-600 hover:bg-teal-500 text-slate-950 font-bold text-xs rounded-xl transition-colors"
+            >
+              Report an Issue
+            </button>
+            <button
+              onClick={() => navigate('/login')}
+              className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl transition-colors"
+            >
+              Switch Account
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+    <div className="cr-board max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       
       {/* Header Controls */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
@@ -200,9 +268,31 @@ export const StaffDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* KANBAN BOARD VIEW */}
-      {viewMode === 'kanban' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 overflow-x-auto pb-6">
+      <div className="cr-stats" aria-label="Filtered complaints">
+ <div><small>In view</small><b>{complaints.length}</b></div>
+ <div><small>Resolved</small><b>{complaints.filter(c=>c.status==='resolved').length}</b></div>
+ <div><small>In progress</small><b>{complaints.filter(c=>c.status==='in_progress').length}</b></div>
+ <div><small>Escalated</small><b>{complaints.filter(c=>c.status==='escalated').length}</b></div></div>{/* KANBAN BOARD VIEW */}
+      {error && (
+        <div className="p-4 bg-rose-950/60 border border-rose-500/40 rounded-2xl text-xs text-rose-300 flex items-center justify-between">
+          <span>{error}</span>
+          <button
+            onClick={loadComplaints}
+            className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-semibold"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading && (
+        <div className="text-center py-8 text-xs text-slate-400">
+          Loading assigned complaints...
+        </div>
+      )}
+
+      {!loading && viewMode === 'kanban' && (
+        <div className="cr-columns">
           {kanbanColumns.map(col => {
             const colComplaints = complaints.filter(c => c.status === col.id);
             return (
@@ -217,11 +307,8 @@ export const StaffDashboard: React.FC = () => {
                 <div className="space-y-3 flex-1 overflow-y-auto max-h-[70vh] pr-1">
                   {colComplaints.map(complaint => (
                     <div
-                      key={complaint.id}
-                      onClick={() => {
-                        setSelectedComplaint(complaint);
-                        setNewStatus(complaint.status);
-                      }}
+                      key={complaint.id} tabIndex={0} role="button" onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click()}}}
+                      onClick={() => openComplaintModal(complaint)}
                       className="bg-slate-950 border border-slate-800 hover:border-teal-500/50 rounded-2xl p-4 space-y-3 cursor-pointer transition-all hover:scale-[1.01] shadow-lg"
                     >
                       <div className="flex items-center justify-between">
@@ -263,8 +350,13 @@ export const StaffDashboard: React.FC = () => {
       )}
 
       {/* TABLE VIEW */}
-      {viewMode === 'list' && (
+      {!loading && viewMode === 'list' && (
         <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+          {complaints.length === 0 ? (
+            <div className="p-10 text-center text-xs text-slate-400">
+              No complaints match the selected filters.
+            </div>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-950 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800">
@@ -292,10 +384,7 @@ export const StaffDashboard: React.FC = () => {
                     <td className="p-4 font-mono">{new Date(c.sla_deadline).toLocaleString()}</td>
                     <td className="p-4 text-right">
                       <button
-                        onClick={() => {
-                          setSelectedComplaint(c);
-                          setNewStatus(c.status);
-                        }}
+                        onClick={() => openComplaintModal(c)}
                         className="px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/30 rounded-xl font-bold transition-colors"
                       >
                         Update Status
@@ -306,6 +395,7 @@ export const StaffDashboard: React.FC = () => {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       )}
 
@@ -320,12 +410,18 @@ export const StaffDashboard: React.FC = () => {
                 <h3 className="text-lg font-bold text-white">{selectedComplaint.title}</h3>
               </div>
               <button
-                onClick={() => setSelectedComplaint(null)}
+                onClick={closeComplaintModal}
                 className="text-slate-400 hover:text-white p-1"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="p-3 bg-rose-950/60 border border-rose-500/40 rounded-xl text-xs text-rose-300">
+                {modalError}
+              </div>
+            )}
 
             <form onSubmit={handleUpdateStatusSubmit} className="space-y-4">
               
@@ -338,11 +434,9 @@ export const StaffDashboard: React.FC = () => {
                   onChange={(e) => setNewStatus(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-teal-500"
                 >
-                  <option value="new">New</option>
-                  <option value="assigned">Assigned</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="resolved">Resolved</option>
-                  <option value="escalated">Escalated</option>
+                  {(ALLOWED_NEXT_STATUSES[selectedComplaint.status] || []).map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
 
@@ -378,7 +472,7 @@ export const StaffDashboard: React.FC = () => {
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setSelectedComplaint(null)}
+                  onClick={closeComplaintModal}
                   className="px-4 py-2.5 rounded-xl border border-slate-700 text-slate-300 text-xs font-semibold hover:bg-slate-800"
                 >
                   Cancel
