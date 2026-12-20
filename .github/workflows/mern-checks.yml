@@ -1,0 +1,35 @@
+name: MERN checks
+on:
+  push:
+    branches: [mern-migration, maintenance/mern-contributor-checks]
+  pull_request:
+    branches: [mern-migration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [server, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - if: matrix.directory == 'frontend'
+        run: npm run lint
+      - if: matrix.directory == 'frontend'
+        run: npm run build
