@@ -1,21 +1,33 @@
-# Working on CivicResolve
+# Contributing to CivicResolve
 
-Follow the [development setup](README.md#development-setup). Use fictional locations, reports and images. Keep API keys out of commits and screenshots.
+Start from `mern-migration` and open a pull request against that branch. The active API lives in `server/` and the React app in `frontend/`. The Python code in `backend/` is historical.
 
-## First contribution
+## Run the checks
 
-Try a new offline classification case in `backend/tests/test_fallback.py`. For example, check that a failed streetlamp reaches the electrical department. If a phrase is misclassified, include the smallest example that reproduces it and explain the expected routing.
+Use the latest Node 22.x release. From the repository root run these commands in order.
 
-## Before opening a pull request
+```sh
+cd server
+npm ci
+npm test
+cd ../frontend
+npm ci
+npm test
+npm run lint
+npm run build
+```
 
-1. Create a branch for one change. Describe the issue and how to reproduce it.
-2. From `backend`, run `python -m unittest discover -s tests -v`.
-3. From `frontend`, run `npm ci` and `npm run build` for web changes.
-4. For workflow changes, submit a fictional complaint, record the tracking ID, update the ticket as staff and check the resident timeline.
-5. Include test results, any skipped checks and redacted screenshots for visible changes. Flag schema changes and migration needs.
+The API tests use mongodb-memory-server. Allow time for the first MongoDB binary download. Keep production credentials out of test runs. For a manual walkthrough follow the [local setup guide](README.md#installation--local-setup) with a disposable database.
 
-Report sensitive issues [privately](SECURITY.md).
+## Pick a change
 
-## Container smoke test
+See the [roadmap](ROADMAP.md). A small first contribution is a regression test in `frontend/tests/apiHelpers.test.ts` for a previously unhandled API error response. Include a realistic synthetic input and assert the exact message a resident should see.
 
-From the root, run `sh scripts/check-demo.sh` with Docker and curl installed. This builds the image, runs the offline tests and checks both HTTP endpoints on a temporary local port. The container is removed on exit.
+## Review checklist
+
+- Explain how to reproduce the problem and what changes for users.
+- Include the commands you ran, results and skipped checks. Flag schema changes and migration needs.
+- For workflow changes, submit a fictional report, update it as staff and compare the resident timeline with the signed-out view. Check that private fields stay hidden.
+- Use synthetic images and locations. Remove credentials, tracking tokens and identifying information from logs and screenshots.
+
+[Report sensitive issues privately](SECURITY.md#report-a-concern).
