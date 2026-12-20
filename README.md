@@ -1,5 +1,7 @@
 # CivicResolve (MERN Stack)
 
+[Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md) · [MERN checks](https://github.com/HarshalZodge/CivicResolve-MERN/actions/workflows/mern-checks.yml)
+
 Report neighbourhood infrastructure issues, track resolution progress with SLA countdowns, and monitor municipal department accountability.
 
 CivicResolve is a full-stack civic grievance redressal platform migrated from FastAPI/SQLite to the **MERN stack** (MongoDB, Express.js, React 19, Node.js). The legacy Python implementation remains preserved under `backend/` for reference; all active development and verification run on `server/` and `frontend/`.
