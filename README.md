@@ -238,3 +238,7 @@ Both CodeZero and Antigravity contributed during the MERN migration. Their roles
 | Core MERN APIs, frontend integration, and login bug fix | — | Implemented APIs, wired React UI, fixed DB-disconnect `503` / `password_hash` guards, switched quick-fill to email-only |
 | Final security and workflow integrity review (`5 High, 6 Medium, 1 Low`) | Identified 12 findings | Independently verified, implemented all 12 fixes, added regression tests |
 | Final cleanup, docs, screenshot recapture, and Git staging | — | Updated analytics `%`, seed timestamps, `npm audit` lockfile, `README.md`, recaptured `analytics.png`, verified clean `npm ci`, and staged files for review |
+
+## License
+
+CivicResolve is available under the [ISC License](LICENSE). Keep the copyright and permission notices in all copies. Third-party components retain their respective licences.
